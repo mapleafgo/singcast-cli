@@ -8,6 +8,7 @@ import (
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/common/urltest"
 	C "github.com/sagernet/sing-box/constant"
+	N "github.com/sagernet/sing/common/network"
 )
 
 // 健康看门狗默认参数。选型理由：
@@ -21,7 +22,7 @@ const (
 	defaultHealthFailCount = 3
 	defaultHealthCooldown  = 5 * time.Minute
 
-	// maxProxyDepth 限制沿代理分组 Now() 解析叶子节点的最大层数，防止配置成环时无限递归。
+	// maxProxyDepth 限制沿代理分组解析叶子节点的最大层数。
 	maxProxyDepth = 16
 )
 
@@ -142,7 +143,7 @@ func (s *Service) healthProbe(ctx context.Context, timeout time.Duration) bool {
 }
 
 // currentProxyNode 返回路由当前实际使用的代理节点：从默认出站（route.final）
-// 出发，沿代理分组的 Now() 一路解析到叶子节点（用户当下真正在用的节点）。
+// 出发，沿各代理分组的 TCP 出站解析到叶子节点。
 // 当前是直连/阻断/无代理节点时返回 nil，使看门狗不触发自愈。
 func (s *Service) currentProxyNode(rs *runningState) adapter.Outbound {
 	out := rs.instance.Outbound().Default()
@@ -164,15 +165,7 @@ func (s *Service) currentProxyNode(rs *runningState) adapter.Outbound {
 			return nil
 		}
 		seen[tag] = true
-		next := group.Now()
-		if next == "" || next == tag {
-			return nil
-		}
-		ob, found := rs.instance.Outbound().Outbound(next)
-		if !found {
-			return nil
-		}
-		out = ob
+		out = group.Selected(N.NetworkTCP)
 	}
 	return nil
 }

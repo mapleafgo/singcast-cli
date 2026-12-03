@@ -17,6 +17,7 @@ import (
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/experimental/clashmode"
 	"github.com/sagernet/sing-box/protocol/group"
+	N "github.com/sagernet/sing/common/network"
 	"github.com/sagernet/sing/service"
 )
 
@@ -62,8 +63,10 @@ func (s *Service) QueryProxies() string {
 		pg := ProxyGroup{
 			Tag:        tag,
 			Type:       out.Type(),
-			Selected:   g.Now(),
 			Selectable: out.Type() == C.TypeSelector,
+		}
+		if selected := g.Selected(N.NetworkTCP); selected != nil {
+			pg.Selected = selected.Tag()
 		}
 		if cache != nil {
 			if expand, loaded := cache.LoadGroupExpand(tag); loaded {
